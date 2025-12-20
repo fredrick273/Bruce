@@ -3,6 +3,10 @@
 #include "core/wifi/wifi_common.h" //to return MAC addr
 #include <globals.h>
 
+// Add these two includes for the attack modules
+#include "../../modules/wifi/evil_portal.h"
+#include "../../modules/wifi/wifi_atks.h"
+
 uint32_t wifiCallback(cmd *c) {
     Command cmd(c);
     Argument statusArg = cmd.getArgument("status");
@@ -51,12 +55,42 @@ uint32_t webuiCallback(cmd *c) {
     Argument arg = cmd.getArgument("noAp");
     bool noAp = arg.isSet();
 
-    serialDevice->println("Starting Web UI " + !noAp ? "AP" : "STA");
+    serialDevice->print("Starting Web UI ");
+    serialDevice->println(!noAp ? "AP" : "STA");
     serialDevice->println("Press ESC to quit");
     startWebUi(!noAp); // MEMO: will quit when check(EscPress)
 
     return true;
 }
+
+// Callback for the new "evilportal" command
+uint32_t evilPortalCallback(cmd* c) {
+    Command cmd(c);
+    String ssid = cmd.getArgument("ssid").getValue();
+
+    EvilPortal evilPortal(ssid.c_str());
+    serialDevice->println("Evil Portal initiated with SSID: " + ssid);
+    // Note: The EvilPortal logic runs in its constructor. 
+    // This will block until the portal is stopped with the ESC button.
+    return true;
+}
+
+// Callback for the new "deauth" command
+uint32_t deauthCallback(cmd* c) {
+    Command cmd(c);
+    String durationStr = cmd.getArgument("duration").getValue();
+    uint32_t duration = durationStr.toInt();
+
+    if (duration == 0) {
+        serialDevice->println("Starting indefinite Deauth Flood Attack...");
+        serialDevice->println("Press device ESC button to stop.");
+        deauthFloodAttack(); // The original indefinite attack
+    } else {
+        deauthFloodAttackDuration(duration);
+    }
+    return true;
+}
+
 
 void createWifiCommands(SimpleCLI *cli) {
     Command webuiCmd = cli->addCommand("webui", webuiCallback);
@@ -66,4 +100,14 @@ void createWifiCommands(SimpleCLI *cli) {
     wifiCmd.addPosArg("status");
     wifiCmd.addPosArg("ssid", "");
     wifiCmd.addPosArg("pwd", "");
+
+    // Add the evilportal command
+    Command evilPortalCommand = cli->addCommand("evilportal", evilPortalCallback);
+    evilPortalCommand.addArgument("ssid", "Free-WiFi"); // Default SSID
+    evilPortalCommand.setDescription("Starts an Evil Portal with a given SSID.");
+
+    // Add the deauth command
+    Command deauthCommand = cli->addCommand("deauth", deauthCallback);
+    deauthCommand.addArgument("duration", "0"); // Default to 0 for indefinite
+    deauthCommand.setDescription("Starts a deauth flood. Duration in seconds (0 for indefinite).");
 }

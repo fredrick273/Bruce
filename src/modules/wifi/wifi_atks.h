@@ -48,4 +48,6 @@ void beaconAttack();
 
 void deauthFloodAttack();
 
+void deauthFloodAttackDuration(uint32_t duration_s);
+
 #endif
