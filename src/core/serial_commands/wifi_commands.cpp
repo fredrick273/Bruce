@@ -65,6 +65,16 @@ uint32_t webuiCallback(cmd *c) {
 
 // Callback for the new "evilportal" command
 uint32_t evilPortalCallback(cmd* c) {
+    // Check if the WebUI is active before we do anything
+    bool wasWebUiRunning = isWebUIActive;
+
+    // Stop the main WebUI if it's running to prevent port conflicts
+    if (wasWebUiRunning) {
+        serialDevice->println("Stopping main WebUI to launch Evil Portal...");
+        stopWebUi();
+        vTaskDelay(pdMS_TO_TICKS(100)); // Give it a moment to release resources
+    }
+
     Command cmd(c);
     String ssid = cmd.getArgument("ssid").getValue();
     String html_file = cmd.getArgument("html_file").getValue();
@@ -75,19 +85,25 @@ uint32_t evilPortalCallback(cmd* c) {
         ap_ip = "172.0.0.1";
     }
 
+    // The EvilPortal object's scope starts here. Its constructor blocks until it's done.
     if (html_file != "") {
-        // Use the constructor for custom HTML if html_file is provided
         EvilPortal evilPortal(ssid, html_file, ap_ip);
     } else {
-        // Use the constructor for default HTML if html_file is not provided
-        // This constructor also takes care of the IP address non-interactively
-        // We assume verifyPwd is false for default HTML via serial command
         EvilPortal evilPortal(ssid, ap_ip, false);
     }
+    // The EvilPortal object is now out of scope, and its destructor has run.
 
-    serialDevice->println("Evil Portal initiated with SSID: " + ssid);
-    // Note: The EvilPortal logic runs in its constructor.
-    // This will block until the portal is stopped with the ESC button.
+    serialDevice->println("Evil Portal stopped.");
+
+    // Restart the WebUI if it was running before
+    if (wasWebUiRunning) {
+        serialDevice->println("Restarting main WebUI...");
+        // Assuming the WebUI was running in AP mode.
+        // The `startWebUi` function takes a boolean for AP mode.
+        // We'll default to true, which is the most common use case.
+        startWebUi(true);
+    }
+
     return true;
 }
 

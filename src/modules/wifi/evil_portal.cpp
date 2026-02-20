@@ -21,11 +21,22 @@ EvilPortal::EvilPortal(String tssid, String ip_addr, bool verifyPwd)
     loop();
 };
 
-EvilPortal::EvilPortal(String tssid, String html_path, String ip_addr) : apName(tssid), webServer(80) {
+EvilPortal::EvilPortal(String tssid, String html_path, String ip_addr)
+    : apName(tssid), _channel(6), webServer(80) {
     apGateway.fromString(ip_addr);
     htmlFileName = html_path;
-    isDefaultHtml = false;
-    getFsStorage(fsHtmlFile);
+
+    // Try to use custom HTML, but fall back to default if it fails
+    if (!getFsStorage(fsHtmlFile) || !fsHtmlFile->exists(htmlFileName)) {
+        serialDevice->println("Could not find custom HTML file: " + htmlFileName);
+        serialDevice->println("Falling back to default Evil Portal page.");
+        isDefaultHtml = true;
+        loadDefaultHtml();
+    } else {
+        serialDevice->println("Using custom HTML file: " + htmlFileName);
+        isDefaultHtml = false;
+    }
+
     beginAP();
     loop();
 };
@@ -694,28 +705,29 @@ String EvilPortal::ssid_POST() {
 
 void EvilPortal::saveToCSV(const String &csvLine, bool isAPname) {
     FS *fs;
-    if (!getFsStorage(fs)) {
-        log_i("Error getting FS storage");
-        return;
-    }
+    // Only proceed if a filesystem is available
+    if (getFsStorage(fs)) {
+        if (!fs->exists("/BruceEvilCreds")) {
+            fs->mkdir("/BruceEvilCreds");
+        }
 
-    if (!fs->exists("/BruceEvilCreds")) fs->mkdir("/BruceEvilCreds");
+        File file;
+        if (!isAPname) {
+            file = fs->open("/BruceEvilCreds/" + outputFile, FILE_APPEND);
+        } else {
+            file = fs->open("/BruceEvilCreds/" + apName + "_creds.csv", FILE_APPEND);
+        }
 
-    File file;
-
-    if (!isAPname) {
-        file = fs->open("/BruceEvilCreds/" + outputFile, FILE_APPEND);
+        if (file) {
+            file.println(csvLine);
+            file.close();
+            log_i("data saved");
+        } else {
+            log_i("Error opening file for writing");
+        }
     } else {
-        file = fs->open("/BruceEvilCreds/" + apName + "_creds.csv", FILE_APPEND);
+        log_i("No storage available to save credentials.");
     }
-
-    if (!file) {
-        log_i("Error to open file");
-        return;
-    }
-    file.println(csvLine);
-    file.close();
-    log_i("data saved");
 }
 
 void EvilPortal::apName_from_keyboard() { apName = keyboard("Free Wifi", 30, "Evil Portal SSID:"); }
