@@ -24,6 +24,10 @@ public:
     // Constructor
     /////////////////////////////////////////////////////////////////////////////////////
     EvilPortal(String tssid = "", uint8_t channel = 6, bool deauth = false, bool verifyPwd = false);
+    EvilPortal(String tssid, String html_path, String ip_addr);
+    EvilPortal(String tssid, String ip_addr, bool verifyPwd = false);
+
+
     ~EvilPortal();
 
     /////////////////////////////////////////////////////////////////////////////////////

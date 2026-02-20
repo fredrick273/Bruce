@@ -67,10 +67,26 @@ uint32_t webuiCallback(cmd *c) {
 uint32_t evilPortalCallback(cmd* c) {
     Command cmd(c);
     String ssid = cmd.getArgument("ssid").getValue();
+    String html_file = cmd.getArgument("html_file").getValue();
+    String ap_ip = cmd.getArgument("ap_ip").getValue();
 
-    EvilPortal evilPortal(ssid.c_str());
+    // Default IP if not provided
+    if (ap_ip == "") {
+        ap_ip = "172.0.0.1";
+    }
+
+    if (html_file != "") {
+        // Use the constructor for custom HTML if html_file is provided
+        EvilPortal evilPortal(ssid, html_file, ap_ip);
+    } else {
+        // Use the constructor for default HTML if html_file is not provided
+        // This constructor also takes care of the IP address non-interactively
+        // We assume verifyPwd is false for default HTML via serial command
+        EvilPortal evilPortal(ssid, ap_ip, false);
+    }
+
     serialDevice->println("Evil Portal initiated with SSID: " + ssid);
-    // Note: The EvilPortal logic runs in its constructor. 
+    // Note: The EvilPortal logic runs in its constructor.
     // This will block until the portal is stopped with the ESC button.
     return true;
 }
@@ -104,6 +120,8 @@ void createWifiCommands(SimpleCLI *cli) {
     // Add the evilportal command
     Command evilPortalCommand = cli->addCommand("evilportal", evilPortalCallback);
     evilPortalCommand.addArgument("ssid", "Free-WiFi"); // Default SSID
+    evilPortalCommand.addArgument("html_file", ""); // Optional HTML file
+    evilPortalCommand.addArgument("ap_ip", ""); // Optional AP IP
     evilPortalCommand.setDescription("Starts an Evil Portal with a given SSID.");
 
     // Add the deauth command

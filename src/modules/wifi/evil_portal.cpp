@@ -8,6 +8,28 @@
 #include "esp_wifi.h"
 #include "wifi_atks.h"
 
+EvilPortal::EvilPortal(String tssid, String ip_addr, bool verifyPwd)
+    : apName(tssid), _verifyPwd(verifyPwd), webServer(80) {
+    apGateway.fromString(ip_addr);
+    isDefaultHtml = true;
+    if (_verifyPwd) {
+        loadDefaultHtml_one();
+    } else {
+        loadDefaultHtml();
+    }
+    beginAP();
+    loop();
+};
+
+EvilPortal::EvilPortal(String tssid, String html_path, String ip_addr) : apName(tssid), webServer(80) {
+    apGateway.fromString(ip_addr);
+    htmlFileName = html_path;
+    isDefaultHtml = false;
+    getFsStorage(fsHtmlFile);
+    beginAP();
+    loop();
+};
+
 EvilPortal::EvilPortal(String tssid, uint8_t channel, bool deauth, bool verifyPwd)
     : apName(tssid), _channel(channel), _deauth(deauth), _verifyPwd(verifyPwd), webServer(80) {
     if (!setup()) return;
